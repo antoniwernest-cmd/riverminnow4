@@ -1,0 +1,1004 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Riverminnow — Inline Drop (10 Pages)</title>
+<style>
+  :root {
+    --bg:#f6f7fb; --card:#ffffff; --ink:#1b1f2a; --muted:#5b6273;
+    --line:#d9dce6; --accent:#2b59c3; --pad:#eef1fb;
+  }
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:Century Gothic, Arial, sans-serif;}
+  .wrap{max-width:1180px;margin:0 auto;padding:16px;}
+  h1{margin:0;font-size:22px;}
+  .sub{color:var(--muted);font-size:14px;margin-top:4px;}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px;}
+  label{font-size:14px;color:var(--muted);}
+  input,select{font-family:Century Gothic, Arial, sans-serif;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;}
+  .pill{display:flex;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;}
+  .controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px;}
+  button{font-family:Century Gothic, Arial, sans-serif;font-size:16px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:#fff;cursor:pointer;}
+  button:hover{border-color:#b9bfd2;}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent);}
+  button.active{background:#111827;color:#fff;border-color:#111827;}
+  button:disabled{opacity:.45;cursor:not-allowed;}
+  .layout{display:grid;grid-template-columns:380px 1fr;gap:14px;margin-top:12px;}
+  @media (max-width: 980px){.layout{grid-template-columns:1fr;}}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;}
+  .panelTitle{font-weight:700;margin:0 0 8px 0;}
+  .hint{color:var(--muted);font-size:13px;margin:0 0 8px 0;}
+  .bank{display:flex;flex-wrap:wrap;gap:10px;min-height:120px;padding:10px;border-radius:14px;background:var(--pad);border:1px dashed #c7cce0;}
+  .tile{display:inline-flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;box-shadow:0 1px 0 rgba(0,0,0,.03);}
+  .tile.dragging{opacity:.6;}
+  .tile_badge{font-size:20px;line-height:1;}
+  .tile_word{font-size:20px;line-height:1.1;font-weight:700;}
+  .gridScroll{max-height:560px;overflow:auto;padding-right:4px;scroll-padding-bottom:60px;}
+  .sentenceRow{font-size:20px;line-height:1.5;margin:14px 0;}
+  .num{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:12px;background:var(--pad);font-weight:700;margin-right:10px;}
+  .blank{display:inline-flex;align-items:center;justify-content:flex-start;min-width:140px;min-height:44px;
+         border-bottom:3px solid #2b2f3a;margin:0 6px;padding:2px 6px;vertical-align:baseline;border-radius:10px;}
+  .blank.over{background:#dbeafe;}
+  .blank .tile{box-shadow:none;}
+  #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;background:#111827;color:#fff;
+         padding:10px 14px;border-radius:12px;font-size:14px;box-shadow:0 8px 30px rgba(0,0,0,.18);
+         opacity:0;pointer-events:none;transition:opacity .2s ease}
+  #toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <h1>Riverminnow</h1>
+    <div class="sub">Drag a word directly into the blank inside each sentence.</div>
+  </div>
+
+  <form name="riverminnow" method="POST" action="/" data-netlify="true" netlify netlify-honeypot="bot-field" enctype="application/x-www-form-urlencoded">
+    <input type="hidden" name="form-name" value="riverminnow" />
+    <p style="display:none">
+      <label>Don’t fill this out: <input name="bot-field" /></label>
+    </p>
+
+    <div class="row">
+      <div class="pill">
+        <label for="student_id">Student ID</label>
+        <input id="student_id" name="student_id" type="text" autocomplete="off" />
+      </div>
+
+      <div class="pill">
+        <label for="tree_name">Tree Name</label>
+        <select id="tree_name" name="tree_name">
+          <option value="">Select</option>
+          <option>Maple</option><option>Oak</option><option>Pine</option><option>Birch</option><option>Spruce</option>
+          <option>Cedar</option><option>Willow</option><option>Cherry</option><option>Apple</option><option>Rowan</option>
+        </select>
+      </div>
+
+      <div class="pill">
+        <label for="date_field">Date</label>
+        <input id="date_field" name="date" type="date" />
+      </div>
+
+      <button type="button" id="submit_btn_top" class="primary">Submit</button>
+    </div>
+
+    <!-- summary fields (hidden; never shown to students) -->
+    <input type="hidden" name="student_score" id="student_score" value="" />
+    <input type="hidden" name="correct_count" id="correct_count" value="" />
+    <input type="hidden" name="incorrect_count" id="incorrect_count" value="" />
+    <input type="hidden" name="attempted_count" id="attempted_count" value="" />
+
+    <!-- column-by-column assessment fields (predeclared so Netlify creates CSV columns) -->
+    <input type="hidden" name="q01_sentence" id="q01_sentence" value="" />
+    <input type="hidden" name="q01_student" id="q01_student" value="" />
+    <input type="hidden" name="q01_correct" id="q01_correct" value="" />
+    <input type="hidden" name="q01_attempted" id="q01_attempted" value="" />
+    <input type="hidden" name="q01_result" id="q01_result" value="" />
+    <input type="hidden" name="q02_sentence" id="q02_sentence" value="" />
+    <input type="hidden" name="q02_student" id="q02_student" value="" />
+    <input type="hidden" name="q02_correct" id="q02_correct" value="" />
+    <input type="hidden" name="q02_attempted" id="q02_attempted" value="" />
+    <input type="hidden" name="q02_result" id="q02_result" value="" />
+    <input type="hidden" name="q03_sentence" id="q03_sentence" value="" />
+    <input type="hidden" name="q03_student" id="q03_student" value="" />
+    <input type="hidden" name="q03_correct" id="q03_correct" value="" />
+    <input type="hidden" name="q03_attempted" id="q03_attempted" value="" />
+    <input type="hidden" name="q03_result" id="q03_result" value="" />
+    <input type="hidden" name="q04_sentence" id="q04_sentence" value="" />
+    <input type="hidden" name="q04_student" id="q04_student" value="" />
+    <input type="hidden" name="q04_correct" id="q04_correct" value="" />
+    <input type="hidden" name="q04_attempted" id="q04_attempted" value="" />
+    <input type="hidden" name="q04_result" id="q04_result" value="" />
+    <input type="hidden" name="q05_sentence" id="q05_sentence" value="" />
+    <input type="hidden" name="q05_student" id="q05_student" value="" />
+    <input type="hidden" name="q05_correct" id="q05_correct" value="" />
+    <input type="hidden" name="q05_attempted" id="q05_attempted" value="" />
+    <input type="hidden" name="q05_result" id="q05_result" value="" />
+    <input type="hidden" name="q06_sentence" id="q06_sentence" value="" />
+    <input type="hidden" name="q06_student" id="q06_student" value="" />
+    <input type="hidden" name="q06_correct" id="q06_correct" value="" />
+    <input type="hidden" name="q06_attempted" id="q06_attempted" value="" />
+    <input type="hidden" name="q06_result" id="q06_result" value="" />
+    <input type="hidden" name="q07_sentence" id="q07_sentence" value="" />
+    <input type="hidden" name="q07_student" id="q07_student" value="" />
+    <input type="hidden" name="q07_correct" id="q07_correct" value="" />
+    <input type="hidden" name="q07_attempted" id="q07_attempted" value="" />
+    <input type="hidden" name="q07_result" id="q07_result" value="" />
+    <input type="hidden" name="q08_sentence" id="q08_sentence" value="" />
+    <input type="hidden" name="q08_student" id="q08_student" value="" />
+    <input type="hidden" name="q08_correct" id="q08_correct" value="" />
+    <input type="hidden" name="q08_attempted" id="q08_attempted" value="" />
+    <input type="hidden" name="q08_result" id="q08_result" value="" />
+    <input type="hidden" name="q09_sentence" id="q09_sentence" value="" />
+    <input type="hidden" name="q09_student" id="q09_student" value="" />
+    <input type="hidden" name="q09_correct" id="q09_correct" value="" />
+    <input type="hidden" name="q09_attempted" id="q09_attempted" value="" />
+    <input type="hidden" name="q09_result" id="q09_result" value="" />
+    <input type="hidden" name="q10_sentence" id="q10_sentence" value="" />
+    <input type="hidden" name="q10_student" id="q10_student" value="" />
+    <input type="hidden" name="q10_correct" id="q10_correct" value="" />
+    <input type="hidden" name="q10_attempted" id="q10_attempted" value="" />
+    <input type="hidden" name="q10_result" id="q10_result" value="" />
+    <input type="hidden" name="q11_sentence" id="q11_sentence" value="" />
+    <input type="hidden" name="q11_student" id="q11_student" value="" />
+    <input type="hidden" name="q11_correct" id="q11_correct" value="" />
+    <input type="hidden" name="q11_attempted" id="q11_attempted" value="" />
+    <input type="hidden" name="q11_result" id="q11_result" value="" />
+    <input type="hidden" name="q12_sentence" id="q12_sentence" value="" />
+    <input type="hidden" name="q12_student" id="q12_student" value="" />
+    <input type="hidden" name="q12_correct" id="q12_correct" value="" />
+    <input type="hidden" name="q12_attempted" id="q12_attempted" value="" />
+    <input type="hidden" name="q12_result" id="q12_result" value="" />
+    <input type="hidden" name="q13_sentence" id="q13_sentence" value="" />
+    <input type="hidden" name="q13_student" id="q13_student" value="" />
+    <input type="hidden" name="q13_correct" id="q13_correct" value="" />
+    <input type="hidden" name="q13_attempted" id="q13_attempted" value="" />
+    <input type="hidden" name="q13_result" id="q13_result" value="" />
+    <input type="hidden" name="q14_sentence" id="q14_sentence" value="" />
+    <input type="hidden" name="q14_student" id="q14_student" value="" />
+    <input type="hidden" name="q14_correct" id="q14_correct" value="" />
+    <input type="hidden" name="q14_attempted" id="q14_attempted" value="" />
+    <input type="hidden" name="q14_result" id="q14_result" value="" />
+    <input type="hidden" name="q15_sentence" id="q15_sentence" value="" />
+    <input type="hidden" name="q15_student" id="q15_student" value="" />
+    <input type="hidden" name="q15_correct" id="q15_correct" value="" />
+    <input type="hidden" name="q15_attempted" id="q15_attempted" value="" />
+    <input type="hidden" name="q15_result" id="q15_result" value="" />
+    <input type="hidden" name="q16_sentence" id="q16_sentence" value="" />
+    <input type="hidden" name="q16_student" id="q16_student" value="" />
+    <input type="hidden" name="q16_correct" id="q16_correct" value="" />
+    <input type="hidden" name="q16_attempted" id="q16_attempted" value="" />
+    <input type="hidden" name="q16_result" id="q16_result" value="" />
+    <input type="hidden" name="q17_sentence" id="q17_sentence" value="" />
+    <input type="hidden" name="q17_student" id="q17_student" value="" />
+    <input type="hidden" name="q17_correct" id="q17_correct" value="" />
+    <input type="hidden" name="q17_attempted" id="q17_attempted" value="" />
+    <input type="hidden" name="q17_result" id="q17_result" value="" />
+    <input type="hidden" name="q18_sentence" id="q18_sentence" value="" />
+    <input type="hidden" name="q18_student" id="q18_student" value="" />
+    <input type="hidden" name="q18_correct" id="q18_correct" value="" />
+    <input type="hidden" name="q18_attempted" id="q18_attempted" value="" />
+    <input type="hidden" name="q18_result" id="q18_result" value="" />
+    <input type="hidden" name="q19_sentence" id="q19_sentence" value="" />
+    <input type="hidden" name="q19_student" id="q19_student" value="" />
+    <input type="hidden" name="q19_correct" id="q19_correct" value="" />
+    <input type="hidden" name="q19_attempted" id="q19_attempted" value="" />
+    <input type="hidden" name="q19_result" id="q19_result" value="" />
+    <input type="hidden" name="q20_sentence" id="q20_sentence" value="" />
+    <input type="hidden" name="q20_student" id="q20_student" value="" />
+    <input type="hidden" name="q20_correct" id="q20_correct" value="" />
+    <input type="hidden" name="q20_attempted" id="q20_attempted" value="" />
+    <input type="hidden" name="q20_result" id="q20_result" value="" />
+    <input type="hidden" name="q21_sentence" id="q21_sentence" value="" />
+    <input type="hidden" name="q21_student" id="q21_student" value="" />
+    <input type="hidden" name="q21_correct" id="q21_correct" value="" />
+    <input type="hidden" name="q21_attempted" id="q21_attempted" value="" />
+    <input type="hidden" name="q21_result" id="q21_result" value="" />
+    <input type="hidden" name="q22_sentence" id="q22_sentence" value="" />
+    <input type="hidden" name="q22_student" id="q22_student" value="" />
+    <input type="hidden" name="q22_correct" id="q22_correct" value="" />
+    <input type="hidden" name="q22_attempted" id="q22_attempted" value="" />
+    <input type="hidden" name="q22_result" id="q22_result" value="" />
+    <input type="hidden" name="q23_sentence" id="q23_sentence" value="" />
+    <input type="hidden" name="q23_student" id="q23_student" value="" />
+    <input type="hidden" name="q23_correct" id="q23_correct" value="" />
+    <input type="hidden" name="q23_attempted" id="q23_attempted" value="" />
+    <input type="hidden" name="q23_result" id="q23_result" value="" />
+    <input type="hidden" name="q24_sentence" id="q24_sentence" value="" />
+    <input type="hidden" name="q24_student" id="q24_student" value="" />
+    <input type="hidden" name="q24_correct" id="q24_correct" value="" />
+    <input type="hidden" name="q24_attempted" id="q24_attempted" value="" />
+    <input type="hidden" name="q24_result" id="q24_result" value="" />
+    <input type="hidden" name="q25_sentence" id="q25_sentence" value="" />
+    <input type="hidden" name="q25_student" id="q25_student" value="" />
+    <input type="hidden" name="q25_correct" id="q25_correct" value="" />
+    <input type="hidden" name="q25_attempted" id="q25_attempted" value="" />
+    <input type="hidden" name="q25_result" id="q25_result" value="" />
+    <input type="hidden" name="q26_sentence" id="q26_sentence" value="" />
+    <input type="hidden" name="q26_student" id="q26_student" value="" />
+    <input type="hidden" name="q26_correct" id="q26_correct" value="" />
+    <input type="hidden" name="q26_attempted" id="q26_attempted" value="" />
+    <input type="hidden" name="q26_result" id="q26_result" value="" />
+    <input type="hidden" name="q27_sentence" id="q27_sentence" value="" />
+    <input type="hidden" name="q27_student" id="q27_student" value="" />
+    <input type="hidden" name="q27_correct" id="q27_correct" value="" />
+    <input type="hidden" name="q27_attempted" id="q27_attempted" value="" />
+    <input type="hidden" name="q27_result" id="q27_result" value="" />
+    <input type="hidden" name="q28_sentence" id="q28_sentence" value="" />
+    <input type="hidden" name="q28_student" id="q28_student" value="" />
+    <input type="hidden" name="q28_correct" id="q28_correct" value="" />
+    <input type="hidden" name="q28_attempted" id="q28_attempted" value="" />
+    <input type="hidden" name="q28_result" id="q28_result" value="" />
+    <input type="hidden" name="q29_sentence" id="q29_sentence" value="" />
+    <input type="hidden" name="q29_student" id="q29_student" value="" />
+    <input type="hidden" name="q29_correct" id="q29_correct" value="" />
+    <input type="hidden" name="q29_attempted" id="q29_attempted" value="" />
+    <input type="hidden" name="q29_result" id="q29_result" value="" />
+    <input type="hidden" name="q30_sentence" id="q30_sentence" value="" />
+    <input type="hidden" name="q30_student" id="q30_student" value="" />
+    <input type="hidden" name="q30_correct" id="q30_correct" value="" />
+    <input type="hidden" name="q30_attempted" id="q30_attempted" value="" />
+    <input type="hidden" name="q30_result" id="q30_result" value="" />
+    <input type="hidden" name="q31_sentence" id="q31_sentence" value="" />
+    <input type="hidden" name="q31_student" id="q31_student" value="" />
+    <input type="hidden" name="q31_correct" id="q31_correct" value="" />
+    <input type="hidden" name="q31_attempted" id="q31_attempted" value="" />
+    <input type="hidden" name="q31_result" id="q31_result" value="" />
+    <input type="hidden" name="q32_sentence" id="q32_sentence" value="" />
+    <input type="hidden" name="q32_student" id="q32_student" value="" />
+    <input type="hidden" name="q32_correct" id="q32_correct" value="" />
+    <input type="hidden" name="q32_attempted" id="q32_attempted" value="" />
+    <input type="hidden" name="q32_result" id="q32_result" value="" />
+    <input type="hidden" name="q33_sentence" id="q33_sentence" value="" />
+    <input type="hidden" name="q33_student" id="q33_student" value="" />
+    <input type="hidden" name="q33_correct" id="q33_correct" value="" />
+    <input type="hidden" name="q33_attempted" id="q33_attempted" value="" />
+    <input type="hidden" name="q33_result" id="q33_result" value="" />
+    <input type="hidden" name="q34_sentence" id="q34_sentence" value="" />
+    <input type="hidden" name="q34_student" id="q34_student" value="" />
+    <input type="hidden" name="q34_correct" id="q34_correct" value="" />
+    <input type="hidden" name="q34_attempted" id="q34_attempted" value="" />
+    <input type="hidden" name="q34_result" id="q34_result" value="" />
+    <input type="hidden" name="q35_sentence" id="q35_sentence" value="" />
+    <input type="hidden" name="q35_student" id="q35_student" value="" />
+    <input type="hidden" name="q35_correct" id="q35_correct" value="" />
+    <input type="hidden" name="q35_attempted" id="q35_attempted" value="" />
+    <input type="hidden" name="q35_result" id="q35_result" value="" />
+    <input type="hidden" name="q36_sentence" id="q36_sentence" value="" />
+    <input type="hidden" name="q36_student" id="q36_student" value="" />
+    <input type="hidden" name="q36_correct" id="q36_correct" value="" />
+    <input type="hidden" name="q36_attempted" id="q36_attempted" value="" />
+    <input type="hidden" name="q36_result" id="q36_result" value="" />
+    <input type="hidden" name="q37_sentence" id="q37_sentence" value="" />
+    <input type="hidden" name="q37_student" id="q37_student" value="" />
+    <input type="hidden" name="q37_correct" id="q37_correct" value="" />
+    <input type="hidden" name="q37_attempted" id="q37_attempted" value="" />
+    <input type="hidden" name="q37_result" id="q37_result" value="" />
+    <input type="hidden" name="q38_sentence" id="q38_sentence" value="" />
+    <input type="hidden" name="q38_student" id="q38_student" value="" />
+    <input type="hidden" name="q38_correct" id="q38_correct" value="" />
+    <input type="hidden" name="q38_attempted" id="q38_attempted" value="" />
+    <input type="hidden" name="q38_result" id="q38_result" value="" />
+    <input type="hidden" name="q39_sentence" id="q39_sentence" value="" />
+    <input type="hidden" name="q39_student" id="q39_student" value="" />
+    <input type="hidden" name="q39_correct" id="q39_correct" value="" />
+    <input type="hidden" name="q39_attempted" id="q39_attempted" value="" />
+    <input type="hidden" name="q39_result" id="q39_result" value="" />
+    <input type="hidden" name="q40_sentence" id="q40_sentence" value="" />
+    <input type="hidden" name="q40_student" id="q40_student" value="" />
+    <input type="hidden" name="q40_correct" id="q40_correct" value="" />
+    <input type="hidden" name="q40_attempted" id="q40_attempted" value="" />
+    <input type="hidden" name="q40_result" id="q40_result" value="" />
+    <input type="hidden" name="q41_sentence" id="q41_sentence" value="" />
+    <input type="hidden" name="q41_student" id="q41_student" value="" />
+    <input type="hidden" name="q41_correct" id="q41_correct" value="" />
+    <input type="hidden" name="q41_attempted" id="q41_attempted" value="" />
+    <input type="hidden" name="q41_result" id="q41_result" value="" />
+    <input type="hidden" name="q42_sentence" id="q42_sentence" value="" />
+    <input type="hidden" name="q42_student" id="q42_student" value="" />
+    <input type="hidden" name="q42_correct" id="q42_correct" value="" />
+    <input type="hidden" name="q42_attempted" id="q42_attempted" value="" />
+    <input type="hidden" name="q42_result" id="q42_result" value="" />
+    <input type="hidden" name="q43_sentence" id="q43_sentence" value="" />
+    <input type="hidden" name="q43_student" id="q43_student" value="" />
+    <input type="hidden" name="q43_correct" id="q43_correct" value="" />
+    <input type="hidden" name="q43_attempted" id="q43_attempted" value="" />
+    <input type="hidden" name="q43_result" id="q43_result" value="" />
+    <input type="hidden" name="q44_sentence" id="q44_sentence" value="" />
+    <input type="hidden" name="q44_student" id="q44_student" value="" />
+    <input type="hidden" name="q44_correct" id="q44_correct" value="" />
+    <input type="hidden" name="q44_attempted" id="q44_attempted" value="" />
+    <input type="hidden" name="q44_result" id="q44_result" value="" />
+    <input type="hidden" name="q45_sentence" id="q45_sentence" value="" />
+    <input type="hidden" name="q45_student" id="q45_student" value="" />
+    <input type="hidden" name="q45_correct" id="q45_correct" value="" />
+    <input type="hidden" name="q45_attempted" id="q45_attempted" value="" />
+    <input type="hidden" name="q45_result" id="q45_result" value="" />
+    <input type="hidden" name="q46_sentence" id="q46_sentence" value="" />
+    <input type="hidden" name="q46_student" id="q46_student" value="" />
+    <input type="hidden" name="q46_correct" id="q46_correct" value="" />
+    <input type="hidden" name="q46_attempted" id="q46_attempted" value="" />
+    <input type="hidden" name="q46_result" id="q46_result" value="" />
+    <input type="hidden" name="q47_sentence" id="q47_sentence" value="" />
+    <input type="hidden" name="q47_student" id="q47_student" value="" />
+    <input type="hidden" name="q47_correct" id="q47_correct" value="" />
+    <input type="hidden" name="q47_attempted" id="q47_attempted" value="" />
+    <input type="hidden" name="q47_result" id="q47_result" value="" />
+    <input type="hidden" name="q48_sentence" id="q48_sentence" value="" />
+    <input type="hidden" name="q48_student" id="q48_student" value="" />
+    <input type="hidden" name="q48_correct" id="q48_correct" value="" />
+    <input type="hidden" name="q48_attempted" id="q48_attempted" value="" />
+    <input type="hidden" name="q48_result" id="q48_result" value="" />
+    <input type="hidden" name="q49_sentence" id="q49_sentence" value="" />
+    <input type="hidden" name="q49_student" id="q49_student" value="" />
+    <input type="hidden" name="q49_correct" id="q49_correct" value="" />
+    <input type="hidden" name="q49_attempted" id="q49_attempted" value="" />
+    <input type="hidden" name="q49_result" id="q49_result" value="" />
+    <input type="hidden" name="q50_sentence" id="q50_sentence" value="" />
+    <input type="hidden" name="q50_student" id="q50_student" value="" />
+    <input type="hidden" name="q50_correct" id="q50_correct" value="" />
+    <input type="hidden" name="q50_attempted" id="q50_attempted" value="" />
+    <input type="hidden" name="q50_result" id="q50_result" value="" />
+    <input type="hidden" name="q51_sentence" id="q51_sentence" value="" />
+    <input type="hidden" name="q51_student" id="q51_student" value="" />
+    <input type="hidden" name="q51_correct" id="q51_correct" value="" />
+    <input type="hidden" name="q51_attempted" id="q51_attempted" value="" />
+    <input type="hidden" name="q51_result" id="q51_result" value="" />
+    <input type="hidden" name="q52_sentence" id="q52_sentence" value="" />
+    <input type="hidden" name="q52_student" id="q52_student" value="" />
+    <input type="hidden" name="q52_correct" id="q52_correct" value="" />
+    <input type="hidden" name="q52_attempted" id="q52_attempted" value="" />
+    <input type="hidden" name="q52_result" id="q52_result" value="" />
+    <input type="hidden" name="q53_sentence" id="q53_sentence" value="" />
+    <input type="hidden" name="q53_student" id="q53_student" value="" />
+    <input type="hidden" name="q53_correct" id="q53_correct" value="" />
+    <input type="hidden" name="q53_attempted" id="q53_attempted" value="" />
+    <input type="hidden" name="q53_result" id="q53_result" value="" />
+    <input type="hidden" name="q54_sentence" id="q54_sentence" value="" />
+    <input type="hidden" name="q54_student" id="q54_student" value="" />
+    <input type="hidden" name="q54_correct" id="q54_correct" value="" />
+    <input type="hidden" name="q54_attempted" id="q54_attempted" value="" />
+    <input type="hidden" name="q54_result" id="q54_result" value="" />
+    <input type="hidden" name="q55_sentence" id="q55_sentence" value="" />
+    <input type="hidden" name="q55_student" id="q55_student" value="" />
+    <input type="hidden" name="q55_correct" id="q55_correct" value="" />
+    <input type="hidden" name="q55_attempted" id="q55_attempted" value="" />
+    <input type="hidden" name="q55_result" id="q55_result" value="" />
+    <input type="hidden" name="q56_sentence" id="q56_sentence" value="" />
+    <input type="hidden" name="q56_student" id="q56_student" value="" />
+    <input type="hidden" name="q56_correct" id="q56_correct" value="" />
+    <input type="hidden" name="q56_attempted" id="q56_attempted" value="" />
+    <input type="hidden" name="q56_result" id="q56_result" value="" />
+    <input type="hidden" name="q57_sentence" id="q57_sentence" value="" />
+    <input type="hidden" name="q57_student" id="q57_student" value="" />
+    <input type="hidden" name="q57_correct" id="q57_correct" value="" />
+    <input type="hidden" name="q57_attempted" id="q57_attempted" value="" />
+    <input type="hidden" name="q57_result" id="q57_result" value="" />
+    <input type="hidden" name="q58_sentence" id="q58_sentence" value="" />
+    <input type="hidden" name="q58_student" id="q58_student" value="" />
+    <input type="hidden" name="q58_correct" id="q58_correct" value="" />
+    <input type="hidden" name="q58_attempted" id="q58_attempted" value="" />
+    <input type="hidden" name="q58_result" id="q58_result" value="" />
+    <input type="hidden" name="q59_sentence" id="q59_sentence" value="" />
+    <input type="hidden" name="q59_student" id="q59_student" value="" />
+    <input type="hidden" name="q59_correct" id="q59_correct" value="" />
+    <input type="hidden" name="q59_attempted" id="q59_attempted" value="" />
+    <input type="hidden" name="q59_result" id="q59_result" value="" />
+    <input type="hidden" name="q60_sentence" id="q60_sentence" value="" />
+    <input type="hidden" name="q60_student" id="q60_student" value="" />
+    <input type="hidden" name="q60_correct" id="q60_correct" value="" />
+    <input type="hidden" name="q60_attempted" id="q60_attempted" value="" />
+    <input type="hidden" name="q60_result" id="q60_result" value="" />
+    <input type="hidden" name="q61_sentence" id="q61_sentence" value="" />
+    <input type="hidden" name="q61_student" id="q61_student" value="" />
+    <input type="hidden" name="q61_correct" id="q61_correct" value="" />
+    <input type="hidden" name="q61_attempted" id="q61_attempted" value="" />
+    <input type="hidden" name="q61_result" id="q61_result" value="" />
+    <input type="hidden" name="q62_sentence" id="q62_sentence" value="" />
+    <input type="hidden" name="q62_student" id="q62_student" value="" />
+    <input type="hidden" name="q62_correct" id="q62_correct" value="" />
+    <input type="hidden" name="q62_attempted" id="q62_attempted" value="" />
+    <input type="hidden" name="q62_result" id="q62_result" value="" />
+    <input type="hidden" name="q63_sentence" id="q63_sentence" value="" />
+    <input type="hidden" name="q63_student" id="q63_student" value="" />
+    <input type="hidden" name="q63_correct" id="q63_correct" value="" />
+    <input type="hidden" name="q63_attempted" id="q63_attempted" value="" />
+    <input type="hidden" name="q63_result" id="q63_result" value="" />
+    <input type="hidden" name="q64_sentence" id="q64_sentence" value="" />
+    <input type="hidden" name="q64_student" id="q64_student" value="" />
+    <input type="hidden" name="q64_correct" id="q64_correct" value="" />
+    <input type="hidden" name="q64_attempted" id="q64_attempted" value="" />
+    <input type="hidden" name="q64_result" id="q64_result" value="" />
+    <input type="hidden" name="q65_sentence" id="q65_sentence" value="" />
+    <input type="hidden" name="q65_student" id="q65_student" value="" />
+    <input type="hidden" name="q65_correct" id="q65_correct" value="" />
+    <input type="hidden" name="q65_attempted" id="q65_attempted" value="" />
+    <input type="hidden" name="q65_result" id="q65_result" value="" />
+    <input type="hidden" name="q66_sentence" id="q66_sentence" value="" />
+    <input type="hidden" name="q66_student" id="q66_student" value="" />
+    <input type="hidden" name="q66_correct" id="q66_correct" value="" />
+    <input type="hidden" name="q66_attempted" id="q66_attempted" value="" />
+    <input type="hidden" name="q66_result" id="q66_result" value="" />
+    <input type="hidden" name="q67_sentence" id="q67_sentence" value="" />
+    <input type="hidden" name="q67_student" id="q67_student" value="" />
+    <input type="hidden" name="q67_correct" id="q67_correct" value="" />
+    <input type="hidden" name="q67_attempted" id="q67_attempted" value="" />
+    <input type="hidden" name="q67_result" id="q67_result" value="" />
+    <input type="hidden" name="q68_sentence" id="q68_sentence" value="" />
+    <input type="hidden" name="q68_student" id="q68_student" value="" />
+    <input type="hidden" name="q68_correct" id="q68_correct" value="" />
+    <input type="hidden" name="q68_attempted" id="q68_attempted" value="" />
+    <input type="hidden" name="q68_result" id="q68_result" value="" />
+    <input type="hidden" name="q69_sentence" id="q69_sentence" value="" />
+    <input type="hidden" name="q69_student" id="q69_student" value="" />
+    <input type="hidden" name="q69_correct" id="q69_correct" value="" />
+    <input type="hidden" name="q69_attempted" id="q69_attempted" value="" />
+    <input type="hidden" name="q69_result" id="q69_result" value="" />
+    <input type="hidden" name="q70_sentence" id="q70_sentence" value="" />
+    <input type="hidden" name="q70_student" id="q70_student" value="" />
+    <input type="hidden" name="q70_correct" id="q70_correct" value="" />
+    <input type="hidden" name="q70_attempted" id="q70_attempted" value="" />
+    <input type="hidden" name="q70_result" id="q70_result" value="" />
+    <input type="hidden" name="q71_sentence" id="q71_sentence" value="" />
+    <input type="hidden" name="q71_student" id="q71_student" value="" />
+    <input type="hidden" name="q71_correct" id="q71_correct" value="" />
+    <input type="hidden" name="q71_attempted" id="q71_attempted" value="" />
+    <input type="hidden" name="q71_result" id="q71_result" value="" />
+    <input type="hidden" name="q72_sentence" id="q72_sentence" value="" />
+    <input type="hidden" name="q72_student" id="q72_student" value="" />
+    <input type="hidden" name="q72_correct" id="q72_correct" value="" />
+    <input type="hidden" name="q72_attempted" id="q72_attempted" value="" />
+    <input type="hidden" name="q72_result" id="q72_result" value="" />
+    <input type="hidden" name="q73_sentence" id="q73_sentence" value="" />
+    <input type="hidden" name="q73_student" id="q73_student" value="" />
+    <input type="hidden" name="q73_correct" id="q73_correct" value="" />
+    <input type="hidden" name="q73_attempted" id="q73_attempted" value="" />
+    <input type="hidden" name="q73_result" id="q73_result" value="" />
+    <input type="hidden" name="q74_sentence" id="q74_sentence" value="" />
+    <input type="hidden" name="q74_student" id="q74_student" value="" />
+    <input type="hidden" name="q74_correct" id="q74_correct" value="" />
+    <input type="hidden" name="q74_attempted" id="q74_attempted" value="" />
+    <input type="hidden" name="q74_result" id="q74_result" value="" />
+    <input type="hidden" name="q75_sentence" id="q75_sentence" value="" />
+    <input type="hidden" name="q75_student" id="q75_student" value="" />
+    <input type="hidden" name="q75_correct" id="q75_correct" value="" />
+    <input type="hidden" name="q75_attempted" id="q75_attempted" value="" />
+    <input type="hidden" name="q75_result" id="q75_result" value="" />
+    <input type="hidden" name="q76_sentence" id="q76_sentence" value="" />
+    <input type="hidden" name="q76_student" id="q76_student" value="" />
+    <input type="hidden" name="q76_correct" id="q76_correct" value="" />
+    <input type="hidden" name="q76_attempted" id="q76_attempted" value="" />
+    <input type="hidden" name="q76_result" id="q76_result" value="" />
+    <input type="hidden" name="q77_sentence" id="q77_sentence" value="" />
+    <input type="hidden" name="q77_student" id="q77_student" value="" />
+    <input type="hidden" name="q77_correct" id="q77_correct" value="" />
+    <input type="hidden" name="q77_attempted" id="q77_attempted" value="" />
+    <input type="hidden" name="q77_result" id="q77_result" value="" />
+    <input type="hidden" name="q78_sentence" id="q78_sentence" value="" />
+    <input type="hidden" name="q78_student" id="q78_student" value="" />
+    <input type="hidden" name="q78_correct" id="q78_correct" value="" />
+    <input type="hidden" name="q78_attempted" id="q78_attempted" value="" />
+    <input type="hidden" name="q78_result" id="q78_result" value="" />
+    <input type="hidden" name="q79_sentence" id="q79_sentence" value="" />
+    <input type="hidden" name="q79_student" id="q79_student" value="" />
+    <input type="hidden" name="q79_correct" id="q79_correct" value="" />
+    <input type="hidden" name="q79_attempted" id="q79_attempted" value="" />
+    <input type="hidden" name="q79_result" id="q79_result" value="" />
+    <input type="hidden" name="q80_sentence" id="q80_sentence" value="" />
+    <input type="hidden" name="q80_student" id="q80_student" value="" />
+    <input type="hidden" name="q80_correct" id="q80_correct" value="" />
+    <input type="hidden" name="q80_attempted" id="q80_attempted" value="" />
+    <input type="hidden" name="q80_result" id="q80_result" value="" />
+
+    <div class="controls">
+      <button type="button" id="prevPage">◀ Prev</button>
+      <div id="pageButtons" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+      <button type="button" id="nextPage">Next ▶</button>
+      <button type="button" id="resetPage">Reset Page</button>
+      <button type="button" id="resetAll">Reset All</button>
+      <div class="pill" style="margin-left:auto;">
+        <div id="pageLabel">Page</div>
+      </div>
+    </div>
+
+    <div class="layout">
+      <div class="panel">
+        <p class="panelTitle">Word Bank</p>
+        <p class="hint">Drag a word into a blank. Drag a word back to the bank to clear it.</p>
+        <div id="bank" class="bank"></div>
+      </div>
+
+      <div class="panel">
+        <p class="panelTitle">Sentences</p>
+        <div class="gridScroll">
+          <div id="sentences"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls" style="margin-top:14px;">
+      <button type="button" id="submit_btn" class="primary">Submit</button>
+      <input id="hiddenRealSubmit" type="submit" value="Submit" style="display:none" />
+    </div>
+  </form>
+</div>
+
+<div id="toast" aria-live="polite"></div>
+
+<noscript>
+  <div style="max-width:1180px;margin:10px auto;padding:12px;border:1px solid #d9dce6;border-radius:12px;background:#fff;">
+    JavaScript is off. This activity needs JavaScript to work.
+    <form name="riverminnow" method="POST" action="/" data-netlify="true" netlify netlify-honeypot="bot-field">
+      <input type="hidden" name="form-name" value="riverminnow" />
+      <input type="text" name="student_id" placeholder="Student ID" />
+      <input type="text" name="tree_name" placeholder="Tree Name" />
+      <input type="text" name="date" placeholder="Date" />
+      <button type="submit">Submit</button>
+    </form>
+  </div>
+</noscript>
+
+<script>
+const pages = [
+  [
+    { sentence: "I peeled a ripe ____ at lunch.", answer: "banana", emoji: "🍌" },
+    { sentence: "We sliced a juicy ____ for snack.", answer: "orange", emoji: "🍊" },
+    { sentence: "I bit into a sweet ____ after school.", answer: "grape", emoji: "🍇" },
+    { sentence: "I crunched a red ____ during reading time.", answer: "apple", emoji: "🍎" },
+    { sentence: "I poured cold ____ into my bottle.", answer: "water", emoji: "💧" },
+    { sentence: "I drank warm ____ on a chilly day.", answer: "cocoa", emoji: "☕" },
+    { sentence: "I packed my ____ into my bag.", answer: "lunch", emoji: "🥪" },
+    { sentence: "I opened my ____ and started to read.", answer: "book", emoji: "📘" }
+  ],
+  [
+    { sentence: "The ____ rolled across the gym floor.", answer: "ball", emoji: "⚽" },
+    { sentence: "I kicked the ____ into the net.", answer: "soccer", emoji: "🥅" },
+    { sentence: "I tied my ____ before running outside.", answer: "shoes", emoji: "👟" },
+    { sentence: "My ____ kept my head warm.", answer: "toque", emoji: "🧢" },
+    { sentence: "The ____ stopped at the crosswalk.", answer: "bus", emoji: "🚌" },
+    { sentence: "The ____ waited for the green light.", answer: "car", emoji: "🚗" },
+    { sentence: "I rang my ____ bell on the trail.", answer: "bike", emoji: "🚲" },
+    { sentence: "I zipped my ____ before leaving.", answer: "jacket", emoji: "🧥" }
+  ],
+  [
+    { sentence: "I wrote my name with a ____.", answer: "pencil", emoji: "✏️" },
+    { sentence: "I erased a mistake with an ____.", answer: "eraser", emoji: "🧼" },
+    { sentence: "I cut paper with ____.", answer: "scissors", emoji: "✂️" },
+    { sentence: "I glued the pieces with ____.", answer: "glue", emoji: "🧴" },
+    { sentence: "The ____ showed twelve o’clock.", answer: "clock", emoji: "🕛" },
+    { sentence: "I measured the desk with a ____.", answer: "ruler", emoji: "📏" },
+    { sentence: "I drew a circle with a ____.", answer: "compass", emoji: "🧭" },
+    { sentence: "I coloured the picture with a ____.", answer: "marker", emoji: "🖊️" }
+  ],
+  [
+    { sentence: "A tiny ____ crawled on the leaf.", answer: "bug", emoji: "🐞" },
+    { sentence: "The ____ hopped near the pond.", answer: "frog", emoji: "🐸" },
+    { sentence: "A bright ____ fluttered by.", answer: "butterfly", emoji: "🦋" },
+    { sentence: "The ____ flew over the field.", answer: "bird", emoji: "🐦" },
+    { sentence: "The ____ swam under the dock.", answer: "fish", emoji: "🐟" },
+    { sentence: "The ____ slept in the barn.", answer: "horse", emoji: "🐴" },
+    { sentence: "The ____ wagged its tail.", answer: "dog", emoji: "🐶" },
+    { sentence: "The ____ purred softly.", answer: "cat", emoji: "🐱" }
+  ],
+  [
+    { sentence: "The ____ fell from the sky.", answer: "snow", emoji: "❄️" },
+    { sentence: "A strong ____ pushed the clouds.", answer: "wind", emoji: "💨" },
+    { sentence: "A loud ____ shook the windows.", answer: "thunder", emoji: "🌩️" },
+    { sentence: "Bright ____ flashed in the distance.", answer: "lightning", emoji: "⚡" },
+    { sentence: "The ____ covered the sidewalk.", answer: "ice", emoji: "🧊" },
+    { sentence: "The ____ made puddles on the road.", answer: "rain", emoji: "🌧️" },
+    { sentence: "A warm ____ shone on our faces.", answer: "sun", emoji: "☀️" },
+    { sentence: "A round ____ appeared at night.", answer: "moon", emoji: "🌙" }
+  ],
+  [
+    { sentence: "I washed my hands with ____.", answer: "soap", emoji: "🧼" },
+    { sentence: "I brushed my teeth with a ____.", answer: "toothbrush", emoji: "🪥" },
+    { sentence: "I dried my hands with a ____.", answer: "towel", emoji: "🧻" },
+    { sentence: "I put my snack on a ____.", answer: "plate", emoji: "🍽️" },
+    { sentence: "I ate soup with a ____.", answer: "spoon", emoji: "🥄" },
+    { sentence: "I poured milk into a ____.", answer: "cup", emoji: "🥛" },
+    { sentence: "I opened the ____ to keep food cold.", answer: "fridge", emoji: "🧊" },
+    { sentence: "I baked bread in the ____.", answer: "oven", emoji: "🔥" }
+  ],
+  [
+    { sentence: "We went to the ____ to borrow books.", answer: "library", emoji: "📚" },
+    { sentence: "The ____ rang at the end of class.", answer: "bell", emoji: "🔔" },
+    { sentence: "I sat at my ____ to work quietly.", answer: "desk", emoji: "🪑" },
+    { sentence: "The teacher wrote on the ____.", answer: "board", emoji: "🧑‍🏫" },
+    { sentence: "We walked to the ____ for recess.", answer: "playground", emoji: "🛝" },
+    { sentence: "We lined up by the ____.", answer: "door", emoji: "🚪" },
+    { sentence: "I hung my coat in the ____.", answer: "closet", emoji: "🧥" },
+    { sentence: "I drank from the ____.", answer: "fountain", emoji: "🚰" }
+  ],
+  [
+    { sentence: "The ____ ran along the sidewalk.", answer: "runner", emoji: "🏃" },
+    { sentence: "The ____ scored a point.", answer: "team", emoji: "🏅" },
+    { sentence: "I held the ____ for balance.", answer: "rail", emoji: "🛤️" },
+    { sentence: "The ____ crossed the street slowly.", answer: "pedestrian", emoji: "🚶" },
+    { sentence: "The ____ kept cars safe.", answer: "seatbelt", emoji: "🔒" },
+    { sentence: "The ____ turned red.", answer: "traffic", emoji: "🚦" },
+    { sentence: "The ____ showed the road.", answer: "map", emoji: "🗺️" },
+    { sentence: "The ____ pointed north.", answer: "compass", emoji: "🧭" }
+  ],
+  [
+    { sentence: "We planted a ____ in the soil.", answer: "seed", emoji: "🌱" },
+    { sentence: "The ____ grew tall in the garden.", answer: "plant", emoji: "🪴" },
+    { sentence: "A pink ____ opened in spring.", answer: "flower", emoji: "🌸" },
+    { sentence: "A green ____ fell from the tree.", answer: "leaf", emoji: "🍃" },
+    { sentence: "The ____ had a strong trunk.", answer: "tree", emoji: "🌳" },
+    { sentence: "A small ____ sat on the branch.", answer: "squirrel", emoji: "🐿️" },
+    { sentence: "A busy ____ visited the flowers.", answer: "bee", emoji: "🐝" },
+    { sentence: "A shiny ____ spun a web.", answer: "spider", emoji: "🕷️" }
+  ],
+  [
+    { sentence: "I watched the ____ set over the lake.", answer: "sunset", emoji: "🌅" },
+    { sentence: "We put the lunch in a ____.", answer: "container", emoji: "🥡" },
+    { sentence: "I put my note in an ____.", answer: "envelope", emoji: "✉️" },
+    { sentence: "The ____ held all the pages together.", answer: "stapler", emoji: "📎" },
+    { sentence: "I heard the ____ on the roof.", answer: "rainstorm", emoji: "⛈️" },
+    { sentence: "We crossed the ____ to get home.", answer: "bridge", emoji: "🌉" },
+    { sentence: "The ____ opened with a key.", answer: "lock", emoji: "🔐" },
+    { sentence: "I turned on the ____ to see better.", answer: "lamp", emoji: "💡" }
+  ]
+];
+
+
+const pageSize = 8;
+let pageIndex = 0;
+let choices = Array(pages.length * pageSize).fill("");
+let pageTokens = [];
+let draggedTileId = null;
+
+const bankEl = document.getElementById("bank");
+const sentencesEl = document.getElementById("sentences");
+const pageLabelEl = document.getElementById("pageLabel");
+const prevBtn = document.getElementById("prevPage");
+const nextBtn = document.getElementById("nextPage");
+const resetPageBtn = document.getElementById("resetPage");
+const resetAllBtn = document.getElementById("resetAll");
+const studentIdEl = document.getElementById("student_id");
+const treeNameEl = document.getElementById("tree_name");
+const dateEl = document.getElementById("date_field");
+const form = document.querySelector('form[name="riverminnow"]');
+
+// Smooth auto-scroll while dragging (gentle, non-jumpy)
+let isDragging = false;
+let lastClientY = null;
+let scrollRAF = null;
+const edgeMargin = 40;
+const scrollSpeed = 6;
+
+function startAutoScroll(){
+  if(scrollRAF) return;
+  const tick = () => {
+    if(!isDragging){ scrollRAF = null; return; }
+    const sc = document.querySelector(".gridScroll");
+    if(sc && lastClientY !== null){
+      const r = sc.getBoundingClientRect();
+      if(lastClientY < r.top + edgeMargin){
+        sc.scrollTop -= scrollSpeed;
+      }else if(lastClientY > r.bottom - edgeMargin){
+        sc.scrollTop += scrollSpeed;
+      }else{
+        const winEdge = 32;
+        if(lastClientY < winEdge) window.scrollBy(0, -scrollSpeed);
+        else if(lastClientY > (window.innerHeight - winEdge)) window.scrollBy(0, scrollSpeed);
+      }
+    }
+    scrollRAF = requestAnimationFrame(tick);
+  };
+  scrollRAF = requestAnimationFrame(tick);
+}
+function stopAutoScroll(){
+  isDragging = false;
+  lastClientY = null;
+  if(scrollRAF){ cancelAnimationFrame(scrollRAF); scrollRAF = null; }
+}
+document.addEventListener("dragover", (e) => { if(isDragging) lastClientY = e.clientY; });
+
+function showToast(msg){
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 2400);
+}
+
+function clampPageIndex(){
+  if(pageIndex < 0) pageIndex = 0;
+  if(pageIndex > pages.length - 1) pageIndex = pages.length - 1;
+}
+function gi(pi, qi){ return (pi * pageSize) + qi; }
+
+function saveState(){
+  const state = { pageIndex, choices, student_id: studentIdEl.value, tree_name: treeNameEl.value, date: dateEl.value };
+  localStorage.setItem("riverminnow_inline_state", JSON.stringify(state));
+}
+function loadState(){
+  try{
+    const raw = localStorage.getItem("riverminnow_inline_state");
+    if(!raw) return;
+    const s = JSON.parse(raw);
+    if(typeof s.pageIndex === "number") pageIndex = s.pageIndex;
+    if(Array.isArray(s.choices) && s.choices.length === pages.length * pageSize) choices = s.choices;
+    if(typeof s.student_id === "string") studentIdEl.value = s.student_id;
+    if(typeof s.tree_name === "string") treeNameEl.value = s.tree_name;
+    if(typeof s.date === "string") dateEl.value = s.date;
+  }catch(e){}
+}
+
+function makeTile(word, emoji, id){
+  const t = document.createElement("div");
+  t.className = "tile";
+  t.draggable = true;
+  t.dataset.word = word;
+  t.dataset.tileId = id;
+
+  const b = document.createElement("div");
+  b.className = "tile_badge";
+  b.textContent = emoji;
+
+  const w = document.createElement("div");
+  w.className = "tile_word";
+  w.textContent = word;
+
+  t.appendChild(b);
+  t.appendChild(w);
+
+  t.addEventListener("dragstart", (e) => {
+    isDragging = true;
+    startAutoScroll();
+    draggedTileId = t.dataset.tileId;
+    t.classList.add("dragging");
+    try{ e.dataTransfer.setData("text/plain", draggedTileId); }catch(err){}
+    e.dataTransfer.effectAllowed = "move";
+  });
+
+  t.addEventListener("dragend", () => {
+    stopAutoScroll();
+    draggedTileId = null;
+    t.classList.remove("dragging");
+  });
+
+  return t;
+}
+
+function ensurePageTokens(){
+  for(let pi=0; pi<pages.length; pi++){
+    if(!Array.isArray(pageTokens[pi]) || pageTokens[pi].length !== pages[pi].length){
+      pageTokens[pi] = pages[pi].map((q, idx) => makeTile(q.answer, q.emoji, "p"+pi+"t"+idx));
+    }
+  }
+}
+
+function getDraggedTile(){
+  if(!draggedTileId) return null;
+  const arr = pageTokens[pageIndex] || [];
+  for(let i=0;i<arr.length;i++){
+    if(arr[i].dataset.tileId === draggedTileId) return arr[i];
+  }
+  return null;
+}
+
+function clearChoiceForWordOnPage(word){
+  for(let qi=0; qi<pageSize; qi++){
+    const g = gi(pageIndex, qi);
+    if(choices[g] === word) choices[g] = "";
+  }
+}
+
+function buildPageButtons(){
+  const wrap = document.getElementById("pageButtons");
+  wrap.innerHTML = "";
+  for(let i=0;i<pages.length;i++){
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = String(i+1);
+    if(i === pageIndex) b.classList.add("active");
+    b.addEventListener("click", () => { pageIndex = i; clampPageIndex(); saveState(); render(); });
+    wrap.appendChild(b);
+  }
+}
+
+prevBtn.addEventListener("click", () => { pageIndex -= 1; clampPageIndex(); saveState(); render(); });
+nextBtn.addEventListener("click", () => { pageIndex += 1; clampPageIndex(); saveState(); render(); });
+
+// Reset buttons (SHIFT + confirm required)
+function requireShiftAndConfirm(actionLabel, e){
+  if(!e.shiftKey){
+    alert("Hold the SHIFT key and click again to " + actionLabel + ".");
+    return false;
+  }
+  return confirm("Are you sure you want to " + actionLabel + "?");
+}
+resetPageBtn.addEventListener("click", (e) => {
+  if(!requireShiftAndConfirm("reset this page", e)) return;
+  for(let qi=0; qi<pageSize; qi++) choices[gi(pageIndex, qi)] = "";
+  saveState(); render(); showToast("Page reset.");
+});
+resetAllBtn.addEventListener("click", (e) => {
+  if(!requireShiftAndConfirm("reset ALL pages", e)) return;
+  choices = Array(pages.length * pageSize).fill("");
+  studentIdEl.value = ""; treeNameEl.value = ""; dateEl.value = "";
+  pageIndex = 0;
+  saveState(); render(); showToast("All pages reset.");
+});
+
+function makeBlankDropzone(qi){
+  const blank = document.createElement("span");
+  blank.className = "blank";
+
+  blank.addEventListener("dragover", (e) => {
+    const tile = getDraggedTile();
+    if(!tile) return;
+    e.preventDefault();
+    blank.classList.add("over");
+  });
+  blank.addEventListener("dragleave", () => blank.classList.remove("over"));
+  blank.addEventListener("drop", (e) => {
+    const tile = getDraggedTile();
+    if(!tile) return;
+    e.preventDefault();
+    blank.classList.remove("over");
+
+    const existing = blank.querySelector(".tile");
+    if(existing && existing !== tile){
+      bankEl.appendChild(existing);
+      clearChoiceForWordOnPage(existing.dataset.word);
+    }
+
+    blank.innerHTML = "";
+    blank.appendChild(tile);
+    choices[gi(pageIndex, qi)] = tile.dataset.word;
+    saveState();
+  });
+
+  return blank;
+}
+
+// drag-back-out to bank
+bankEl.addEventListener("dragover", (e) => {
+  const tile = getDraggedTile();
+  if(!tile) return;
+  e.preventDefault();
+});
+bankEl.addEventListener("drop", (e) => {
+  const tile = getDraggedTile();
+  if(!tile) return;
+  e.preventDefault();
+
+  bankEl.appendChild(tile);
+  clearChoiceForWordOnPage(tile.dataset.word);
+
+  const blanks = sentencesEl.querySelectorAll(".blank");
+  blanks.forEach(bl => {
+    const t = bl.querySelector(".tile");
+    if(t && t.dataset.tileId === tile.dataset.tileId) bl.innerHTML = "";
+  });
+
+  saveState();
+});
+
+function render(){
+  clampPageIndex();
+  ensurePageTokens();
+  buildPageButtons();
+
+  pageLabelEl.textContent = "Page " + String(pageIndex + 1) + " of " + String(pages.length);
+  prevBtn.disabled = (pageIndex === 0);
+  nextBtn.disabled = (pageIndex === pages.length - 1);
+
+  bankEl.innerHTML = "";
+  pageTokens[pageIndex].forEach(t => bankEl.appendChild(t));
+
+  sentencesEl.innerHTML = "";
+  for(let qi=0; qi<pageSize; qi++){
+    const q = pages[pageIndex][qi];
+    const row = document.createElement("div");
+    row.className = "sentenceRow";
+
+    const num = document.createElement("span");
+    num.className = "num";
+    num.textContent = String(qi + 1);
+    row.appendChild(num);
+
+    const parts = q.sentence.split("____");
+    row.appendChild(document.createTextNode(parts[0] || ""));
+
+    const blank = makeBlankDropzone(qi);
+    row.appendChild(blank);
+
+    row.appendChild(document.createTextNode(parts[1] || ""));
+    sentencesEl.appendChild(row);
+
+    const chosen = choices[gi(pageIndex, qi)];
+    if(chosen){
+      const tile = pageTokens[pageIndex].find(t => t.dataset.word === chosen);
+      if(tile) blank.appendChild(tile);
+    }
+  }
+
+  const placed = new Set();
+  sentencesEl.querySelectorAll(".tile").forEach(t => placed.add(t.dataset.tileId));
+  Array.from(bankEl.querySelectorAll(".tile")).forEach(t => { if(placed.has(t.dataset.tileId)) t.remove(); });
+}
+
+function writeAssessmentColumns(){
+  let correctCount = 0;
+  let incorrectCount = 0;
+
+  for(let idx=0; idx<pages.length*pageSize; idx++){
+    const pi = Math.floor(idx / pageSize);
+    const qi = idx % pageSize;
+    const q = pages[pi][qi];
+
+    const n = String(idx + 1).padStart(2,"0");
+    const student = choices[idx] || "";
+    const attempted = student !== "";
+    const isCorrect = attempted && (student === q.answer);
+    const result = attempted ? (isCorrect ? "1" : "0") : "";
+
+    if(attempted){
+      if(isCorrect) correctCount++;
+      else incorrectCount++;
+    }
+
+    document.getElementById("q"+n+"_sentence").value = q.sentence;
+    document.getElementById("q"+n+"_student").value = student;
+    document.getElementById("q"+n+"_correct").value = q.answer;
+    document.getElementById("q"+n+"_attempted").value = attempted ? "1" : "0";
+    document.getElementById("q"+n+"_result").value = result;
+  }
+
+  const attemptedCount = correctCount + incorrectCount;
+  const score = (attemptedCount === 0) ? 0 : (correctCount / attemptedCount);
+
+  document.getElementById("student_score").value = score.toFixed(3);
+  document.getElementById("correct_count").value = String(correctCount);
+  document.getElementById("incorrect_count").value = String(incorrectCount);
+  document.getElementById("attempted_count").value = String(attemptedCount);
+}
+
+let isSubmitting = false;
+
+function submitToNetlify(){
+  stopAutoScroll();
+
+  if(!studentIdEl.value.trim() || !treeNameEl.value || !dateEl.value){
+    alert("Please fill Student ID, Tree Name, and Date before submitting.");
+    return;
+  }
+  const ok = confirm("Are you sure you want to submit?");
+  if(!ok) return;
+
+  writeAssessmentColumns();
+
+  // Allow the next submit to pass through without interception
+  isSubmitting = true;
+
+  // Use native submission to Netlify (most reliable)
+  try{
+    form.submit(); // bypasses 'submit' event handlers
+  }catch(e){
+    // fallback
+    document.getElementById("hiddenRealSubmit").click();
+  }
+}
+
+document.getElementById("submit_btn").addEventListener("click", submitToNetlify);
+document.getElementById("submit_btn_top").addEventListener("click", submitToNetlify);
+
+// Only prevent default when NOT actively submitting
+form.addEventListener("submit", (e) => {
+  if(isSubmitting) return; // let browser submit naturally
+  e.preventDefault();
+  submitToNetlify();
+});
+
+// Boot
+loadState();
+clampPageIndex();
+ensurePageTokens();
+render();
+</script>
+</body>
+</html>
